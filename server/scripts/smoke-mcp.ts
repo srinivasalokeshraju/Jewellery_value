@@ -3,7 +3,7 @@ import { getToolUiResourceUri } from "@modelcontextprotocol/ext-apps/app-bridge"
 
 type Call = { tool: string; args: Record<string, unknown>; expect: (structured: Record<string, unknown>) => string | undefined };
 
-const EXPECTED_TOOLS = ["calc_melt_value", "convert_weight", "get_metal_rate", "list_supported"];
+const EXPECTED_TOOLS = ["calc_melt_value", "convert_weight", "find_similar", "get_metal_rate", "list_supported", "search_by_weight"];
 
 const CALLS: Call[] = [
   {

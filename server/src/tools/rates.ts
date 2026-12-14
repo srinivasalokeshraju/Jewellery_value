@@ -6,11 +6,28 @@ import type { Metal } from "../domain/purity";
 import { getFx, getSpot, type FxDeps, type SpotDeps } from "../rates/chain";
 import type { FxProvider, FxQuote, RateKind, RateResult, SpotQuote } from "../rates/types";
 import { at } from "./card";
+import type { Catalog } from "./catalog";
 import { FX_BUSY } from "./upstream";
 
-export type ToolDeps = SpotDeps & FxDeps;
+/**
+ * `catalog` is absent where no CATALOG binding exists, such as in most tests. The shopping tools then answer catalog_unavailable.
+ * `admitSearch` spends one of the caller's catalog searches and says whether one was left. Absent: no search limit.
+ */
+export type ToolDeps = SpotDeps & FxDeps & { catalog?: Catalog; admitSearch?: () => Promise<boolean> };
 
-export type ToolErrorCode = DomainErrorCode | "rate_unavailable" | "rate_busy";
+export type ToolErrorCode =
+  | DomainErrorCode
+  | "rate_unavailable"
+  | "rate_busy"
+  | "catalog_unavailable"
+  | "search_limited"
+  | "bad_query"
+  | "not_an_image"
+  | "unknown_karat"
+  | "missing_range"
+  | "range_and_budget"
+  | "invalid_range"
+  | "missing_query";
 
 export interface ToolError {
   code: ToolErrorCode;
@@ -38,6 +55,7 @@ export const warningSchema = z.object({
     "gross_weight_used",
     "large_weight",
     "unknown_currency_usd_used",
+    "no_pieces_in_range",
   ]),
   message: z.string().describe("A plain sentence to repeat to the person."),
 });

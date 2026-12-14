@@ -21,12 +21,25 @@ export interface Metal {
   name: Printed;
 }
 
+declare const linked: unique symbol;
+
+/** An https address from the server, copied whole. Only this file makes one. */
+export type Link = string & { readonly [linked]: true };
+
+export interface Piece {
+  image: Link;
+  name: Printed;
+  details: Printed;
+  link: Link;
+}
+
 export type FilledBlock =
   | { kind: "headline"; label: Printed; text: Printed; metal?: Metal }
   | { kind: "row"; label: Printed; text: Printed }
   | { kind: "note"; text: Printed }
   | { kind: "chips"; label: Printed; items: readonly Printed[] }
-  | { kind: "table"; head: readonly Printed[]; rows: readonly (readonly Printed[])[] };
+  | { kind: "table"; head: readonly Printed[]; rows: readonly (readonly Printed[])[] }
+  | { kind: "pieces"; linkLabel: Printed; items: readonly Piece[] };
 
 export type Filled =
   /** Before the result arrives. */
@@ -90,6 +103,12 @@ function join(root: unknown, text: WireText): Printed | undefined {
   return print(out);
 }
 
+/** An address is used whole or not at all: anything but an https string finds nothing. */
+function link(root: unknown, path: string): Link | undefined {
+  const value = find(root, path);
+  return typeof value === "string" && value.startsWith("https://") ? (value as Link) : undefined;
+}
+
 function strings(value: unknown): Printed[] | undefined {
   if (!Array.isArray(value) || !value.every((item) => typeof item === "string")) return undefined;
   return value.map(print);
@@ -139,6 +158,21 @@ function fillBlock(root: Plain, block: WireBlock): FilledBlock | typeof MISSING 
         rows.push(row);
       }
       return { kind: "table", head: block.columns.map((column) => print(column.label)), rows };
+    }
+    case "pieces": {
+      const list = find(root, block.each);
+      if (!Array.isArray(list)) return MISSING;
+      const items: Piece[] = [];
+      for (const item of list) {
+        const image = link(item, block.image);
+        const page = link(item, block.link);
+        const name = leaf(item, block.name);
+        const details = join(item, block.details);
+        if (image === undefined || page === undefined || name === undefined || details === undefined) return MISSING;
+        items.push({ image, name, details, link: page });
+      }
+      // No pieces: the tool's warning already says so, so the card draws no empty list.
+      return items.length === 0 ? SKIP : { kind: "pieces", linkLabel: print(block.link_label), items };
     }
   }
 }
@@ -226,6 +260,15 @@ function isBlock(value: unknown): value is WireBlock {
         columns.every((column) => isPlain(column) && typeof column["label"] === "string" && typeof column["at"] === "string")
       );
     }
+    case "pieces":
+      return (
+        typeof value["each"] === "string" &&
+        typeof value["image"] === "string" &&
+        typeof value["name"] === "string" &&
+        isText(value["details"]) &&
+        typeof value["link"] === "string" &&
+        typeof value["link_label"] === "string"
+      );
     default:
       return false;
   }

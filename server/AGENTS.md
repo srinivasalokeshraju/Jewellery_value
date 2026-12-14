@@ -1,6 +1,6 @@
 # server/AGENTS.md
 
-The melt-value MCP server. It is a Cloudflare Worker that serves four read-only tools: `get_metal_rate`, `convert_weight`, `calc_melt_value`, and `list_supported`. Each tool links to a card, an MCP Apps `ui://` HTML resource that a host can show in place of the text result.
+The melt-value MCP server. It is a Cloudflare Worker that serves six read-only tools: `get_metal_rate`, `convert_weight`, `calc_melt_value`, `list_supported`, and the shopping tools `search_by_weight` and `find_similar`. The shopping tools read the private jewellery catalog through the `CATALOG` service binding (`src/tools/catalog.ts` checks every answer), and return no price. Each tool links to a card, an MCP Apps `ui://` HTML resource that a host can show in place of the text result.
 
 ## Layers
 
@@ -11,8 +11,8 @@ Each layer imports only from the layers above it in this list.
 | Domain | `src/domain/` | units, purity, melt math, money rounding | do I/O, read a clock, or import platform code |
 | Rates | `src/rates/` | provider adapters, validation, cache, fallback chain | know about MCP or tools |
 | Tools | `src/tools/` | one file per tool, input and output schemas, warnings, card templates | call `fetch` directly |
-| Wiring | `src/server.ts`, `src/index.ts`, `src/ui/document.ts` | tool and card registration, rate limit, body and batch limits, cron refresh, usage log | hold business logic |
-| View | `src/ui/view/` | browser code that draws a card from a tool result | compute, parse, round, or reformat a figure; write HTML as a string; load from the network; import anything but itself, `@modelcontextprotocol/ext-apps`, and types from `src/tools/card.ts` |
+| Wiring | `src/server.ts`, `src/index.ts`, `src/ui/document.ts` | tool and card registration, rate limits (`RL` per request, `SEARCH_RL` per catalog search), body and batch limits, cron refresh, usage log | hold business logic |
+| View | `src/ui/view/` | browser code that draws a card from a tool result | compute, parse, round, or reformat a figure; write HTML as a string; load from the network, except a shopping card's product photos from the hosts in `PHOTO_HOSTS` (`src/tools/catalog.ts`), which the card's content policy names; import anything but itself, `@modelcontextprotocol/ext-apps`, and types from `src/tools/card.ts` |
 
 The View runs in the host's iframe, not in the Worker. `npm run ui:build` bundles it into `src/ui/shell.generated.ts`, which is committed. Do not edit that file by hand.
 

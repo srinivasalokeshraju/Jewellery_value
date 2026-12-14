@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 //   call <mcp url> <tool> <json>   call one tool and print what a host receives
 //   skills <mcp url> [2026]        list and read every skill as a host does; 2026 pins protocol 2026-07-28
 
-const EXPECTED_TOOLS = ["calc_melt_value", "convert_weight", "get_metal_rate", "list_supported"];
+const EXPECTED_TOOLS = ["calc_melt_value", "convert_weight", "find_similar", "get_metal_rate", "list_supported", "search_by_weight"];
 
 function usage(): never {
   console.error(

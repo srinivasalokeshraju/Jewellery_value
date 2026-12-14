@@ -1,4 +1,5 @@
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
+import { PHOTO_HOSTS } from "../../src/tools/catalog";
 import { getToolUiResourceUri } from "@modelcontextprotocol/ext-apps/app-bridge";
 import { describe, expect, it } from "vitest";
 import { INSTRUCTIONS } from "../../src/instructions";
@@ -39,7 +40,14 @@ describe("MCP server", () => {
   it("lists exactly four read-only tools", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name).toSorted()).toEqual(["calc_melt_value", "convert_weight", "get_metal_rate", "list_supported"]);
+    expect(tools.map((tool) => tool.name).toSorted()).toEqual([
+      "calc_melt_value",
+      "convert_weight",
+      "find_similar",
+      "get_metal_rate",
+      "list_supported",
+      "search_by_weight",
+    ]);
     for (const tool of tools) {
       expect(tool.annotations?.readOnlyHint, tool.name).toBe(true);
       expect(tool.annotations?.title, tool.name).toBe(tool.title);
@@ -147,6 +155,21 @@ describe("MCP server", () => {
     }
     const { resources } = await client.listResources();
     expect(resources.map((resource) => resource.uri).toSorted()).toEqual(uris.toSorted());
+  });
+
+  it("lets only the shopping cards load images, and only from the stores' photo hosts", async () => {
+    const { client } = await connect();
+    const { tools } = await client.listTools();
+    for (const tool of tools) {
+      const { contents } = await client.readResource({ uri: getToolUiResourceUri(tool)! });
+      const meta = (contents[0] as Record<string, unknown> | undefined)?.["_meta"] as { ui?: { csp?: unknown } } | undefined;
+      const csp = meta?.ui?.csp;
+      if (tool.name === "search_by_weight" || tool.name === "find_similar") {
+        expect(csp, tool.name).toEqual({ resourceDomains: [...PHOTO_HOSTS] });
+      } else {
+        expect(csp, tool.name).toBeUndefined();
+      }
+    }
   });
 
   it("adds no key to a call result: text content and structuredContent only, or isError with text", async () => {

@@ -6,10 +6,19 @@ import { SKILLS } from "./skills";
 import type { UsageEntry } from "./log";
 import { calcMeltValue, calcMeltValueInput, calcMeltValueOutput, meltCard, summarizeMelt } from "./tools/calcMeltValue";
 import type { CardTemplate } from "./tools/card";
+import { findSimilar, findSimilarCard, findSimilarInput, findSimilarOutput, summarizeFindSimilar } from "./tools/findSimilar";
 import { conversionCard, convertWeight, convertWeightInput, convertWeightOutput, summarizeConversion } from "./tools/convertWeight";
 import { getMetalRate, getMetalRateInput, getMetalRateOutput, rateCard, summarizeRate } from "./tools/getMetalRate";
 import { listSupported, listSupportedInput, listSupportedOutput, summarizeSupported, supportedCard } from "./tools/listSupported";
 import type { ToolDeps, ToolResult } from "./tools/rates";
+import { PHOTO_HOSTS } from "./tools/catalog";
+import {
+  searchByWeight,
+  searchByWeightCard,
+  searchByWeightInput,
+  searchByWeightOutput,
+  summarizeSearchByWeight,
+} from "./tools/searchByWeight";
 import { cardDocument, cardUri } from "./ui/document";
 
 export interface ServerDeps extends ToolDeps {
@@ -26,6 +35,8 @@ interface ToolSpec<I extends z.ZodObject, O extends z.ZodObject> {
   summarize: (output: z.infer<O>) => string;
   /** Required, so the tool list is the card list. Its pointers are checked against this tool's output type. */
   card: CardTemplate<z.infer<O>>;
+  /** Origins the card may load images from. Absent: the card loads nothing from the network. */
+  photoHosts?: readonly string[];
 }
 
 function field(input: object, name: "country" | "city" | "metal"): string | null {
@@ -39,9 +50,10 @@ function register<I extends z.ZodObject, O extends z.ZodObject>(server: McpServe
   const outputSchema: z.ZodObject = spec.outputSchema;
   const resourceUri = cardUri(name);
   // The document is built per read, not at registration: index.ts builds a server per request, and most requests read no card.
-  // No `_meta.ui.csp` on the resource: an absent CSP means the card may load nothing from the network.
+  // An absent `_meta.ui.csp` means the card may load nothing from the network. A shopping card names its photo hosts.
+  const meta = spec.photoHosts === undefined ? {} : { _meta: { ui: { csp: { resourceDomains: [...spec.photoHosts] } } } };
   registerAppResource(server, title, resourceUri, { mimeType: RESOURCE_MIME_TYPE }, () => ({
-    contents: [{ uri: resourceUri, mimeType: RESOURCE_MIME_TYPE, text: cardDocument(card) }],
+    contents: [{ uri: resourceUri, mimeType: RESOURCE_MIME_TYPE, text: cardDocument(card), ...meta }],
   }));
   const config = {
     title,
@@ -127,6 +139,38 @@ export function buildServer(deps: ServerDeps): McpServer {
       run: listSupported,
       summarize: summarizeSupported,
       card: supportedCard,
+    },
+    deps,
+  );
+  register<typeof searchByWeightInput, typeof searchByWeightOutput>(
+    server,
+    {
+      name: "search_by_weight",
+      title: "Gold jewellery by weight",
+      description:
+        "Finds plain gold jewellery from Indian stores by gold weight. Give a karat and either a budget, which becomes a gram range at today's gold rate alone (the most is the budget divided by the rate per gram, the least 75 percent of that), or a gram range. It can keep to one type and rank by style words. Each piece has a title, store, karat, gold weight, image link, and buy link, and no price. It returns the range searched, how a budget became grams, any warnings, and the inputs.",
+      inputSchema: searchByWeightInput,
+      outputSchema: searchByWeightOutput,
+      run: searchByWeight,
+      summarize: summarizeSearchByWeight,
+      card: searchByWeightCard,
+      photoHosts: PHOTO_HOSTS,
+    },
+    deps,
+  );
+  register<typeof findSimilarInput, typeof findSimilarOutput>(
+    server,
+    {
+      name: "find_similar",
+      title: "Similar jewellery",
+      description:
+        "Finds jewellery from Indian stores that looks like a described piece or a piece in a linked photo. It takes a description in words, or a direct https image link, which serves this search only and is not stored. It can keep to a karat, type, and gram range. Each piece has a title, store, karat, gold weight, image link, and buy link, and no price.",
+      inputSchema: findSimilarInput,
+      outputSchema: findSimilarOutput,
+      run: findSimilar,
+      summarize: summarizeFindSimilar,
+      card: findSimilarCard,
+      photoHosts: PHOTO_HOSTS,
     },
     deps,
   );

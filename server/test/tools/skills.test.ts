@@ -9,7 +9,7 @@ import { fakeDeps } from "./fakes";
 
 const SERVER = fileURLToPath(new URL("../../", import.meta.url));
 const PLUGIN_SKILLS = fileURLToPath(new URL("../../../plugin/skills/", import.meta.url));
-const NAMES = ["hallmark-reference", "value-jewellery"];
+const NAMES = ["hallmark-reference", "shop-jewellery", "value-jewellery"];
 
 async function connect() {
   const server = buildServer({ ...fakeDeps(), logUsage: () => {} });

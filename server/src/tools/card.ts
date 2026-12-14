@@ -67,10 +67,26 @@ export type Block<T> =
   /** A list of short strings, such as purity marks. */
   | { kind: "chips"; label: string; each: ListPath<T, string> }
   /** One table row per array item. Each column points at a string field of the item. */
-  | TableOf<T>;
+  | TableOf<T>
+  /** One tile per array item: the item's photo, its name, a line of details, and a link to its page. */
+  | PiecesOf<T>;
 
 type TableOf<T> = {
   [P in ListPath<T, object>]: { kind: "table"; each: P; columns: readonly { label: string; at: SurePathTo<ItemAt<T, P>, string> }[] };
+}[ListPath<T, object>];
+
+type PiecesOf<T> = {
+  [P in ListPath<T, object>]: {
+    kind: "pieces";
+    each: P;
+    /** An https address. The view shows the photo only when the card's content policy lets it load. */
+    image: SurePathTo<ItemAt<T, P>, string>;
+    name: SurePathTo<ItemAt<T, P>, string>;
+    details: Text<SurePathTo<ItemAt<T, P>, string>>;
+    /** An https address the tile opens. */
+    link: SurePathTo<ItemAt<T, P>, string>;
+    link_label: string;
+  };
 }[ListPath<T, object>];
 
 /**
@@ -99,4 +115,5 @@ export type WireBlock =
   | { kind: "row" | "row_if_present"; label: string; text: WireText }
   | { kind: "note"; text: WireText }
   | { kind: "chips"; label: string; each: string }
-  | { kind: "table"; each: string; columns: readonly { label: string; at: string }[] };
+  | { kind: "table"; each: string; columns: readonly { label: string; at: string }[] }
+  | { kind: "pieces"; each: string; image: string; name: string; details: WireText; link: string; link_label: string };

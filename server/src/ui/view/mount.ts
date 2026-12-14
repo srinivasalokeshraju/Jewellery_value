@@ -1,4 +1,7 @@
-import { WORDS, type Filled, type FilledBlock, type Printed } from "./fill";
+import { WORDS, type Filled, type FilledBlock, type Link, type Piece, type Printed } from "./fill";
+
+/** Opens a store's page. The host decides how: in the card, an iframe may not navigate on its own. */
+export type OpenLink = (url: Link) => void;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: Printed): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -7,7 +10,34 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
   return node;
 }
 
-function drawBlock(block: FilledBlock): HTMLElement {
+function drawPiece(piece: Piece, linkLabel: Printed, open: OpenLink | undefined): HTMLElement {
+  const tile = el("li", "piece");
+  const photo = el("img");
+  photo.alt = piece.name;
+  photo.loading = "lazy";
+  photo.decoding = "async";
+  // No referrer, so a store's image server learns nothing about the page the card sits in.
+  photo.referrerPolicy = "no-referrer";
+  // A photo the content policy or the store refused leaves an empty frame, not a broken-image icon.
+  const frame = el("div", "piece-photo");
+  photo.addEventListener("error", () => photo.remove());
+  photo.src = piece.image;
+  frame.append(photo);
+  const page = el("a", "piece-link", linkLabel);
+  page.href = piece.link;
+  page.target = "_blank";
+  page.rel = "noopener noreferrer";
+  if (open !== undefined) {
+    page.addEventListener("click", (event) => {
+      event.preventDefault();
+      open(piece.link);
+    });
+  }
+  tile.append(frame, el("p", "piece-name", piece.name), el("p", "piece-details", piece.details), page);
+  return tile;
+}
+
+function drawBlock(block: FilledBlock, open: OpenLink | undefined): HTMLElement {
   switch (block.kind) {
     case "headline": {
       const box = el("div", "headline");
@@ -58,27 +88,33 @@ function drawBlock(block: FilledBlock): HTMLElement {
       wrap.append(table);
       return wrap;
     }
+    case "pieces": {
+      const list = el("ul", "pieces");
+      list.setAttribute("role", "list");
+      for (const piece of block.items) list.append(drawPiece(piece, block.linkLabel, open));
+      return list;
+    }
   }
 }
 
 const GROUPS = { row: ["dl", "rows"], note: ["div", "notes"] } as const;
 
 /** Consecutive rows share one <dl> and consecutive notes one footer, so each run reads as a unit. */
-function drawBlocks(blocks: readonly FilledBlock[]): HTMLElement[] {
+function drawBlocks(blocks: readonly FilledBlock[], open: OpenLink | undefined): HTMLElement[] {
   const out: HTMLElement[] = [];
-  let open: { kind: FilledBlock["kind"]; box: HTMLElement } | undefined;
+  let group: { kind: FilledBlock["kind"]; box: HTMLElement } | undefined;
   for (const block of blocks) {
     if (block.kind !== "row" && block.kind !== "note") {
-      open = undefined;
-      out.push(drawBlock(block));
+      group = undefined;
+      out.push(drawBlock(block, open));
       continue;
     }
-    if (open?.kind !== block.kind) {
+    if (group?.kind !== block.kind) {
       const [tag, className] = GROUPS[block.kind];
-      open = { kind: block.kind, box: el(tag, className) };
-      out.push(open.box);
+      group = { kind: block.kind, box: el(tag, className) };
+      out.push(group.box);
     }
-    open.box.append(drawBlock(block));
+    group.box.append(drawBlock(block, open));
   }
   return out;
 }
@@ -91,8 +127,11 @@ function drawWarnings(warnings: readonly Printed[]): HTMLElement {
   return list;
 }
 
-/** Replaces the children of `root` with the card. createElement and textContent only, and only `Printed` text. */
-export function mount(root: HTMLElement, filled: Filled): void {
+/**
+ * Replaces the children of `root` with the card. createElement and textContent only, and only `Printed` text.
+ * `open` opens a store's page through the host; without it a link opens as a plain link.
+ */
+export function mount(root: HTMLElement, filled: Filled, open?: OpenLink): void {
   const nodes: HTMLElement[] = [];
   switch (filled.kind) {
     case "waiting":
@@ -103,9 +142,9 @@ export function mount(root: HTMLElement, filled: Filled): void {
       // Its label already names the card, so the title shows only on a card with no headline.
       const lead = filled.blocks[0]?.kind === "headline" ? 1 : 0;
       if (lead === 0) nodes.push(el("h1", undefined, filled.title));
-      nodes.push(...drawBlocks(filled.blocks.slice(0, lead)));
+      nodes.push(...drawBlocks(filled.blocks.slice(0, lead), open));
       if (filled.warnings.length > 0) nodes.push(drawWarnings(filled.warnings));
-      nodes.push(...drawBlocks(filled.blocks.slice(lead)));
+      nodes.push(...drawBlocks(filled.blocks.slice(lead), open));
       break;
     }
     case "error": {

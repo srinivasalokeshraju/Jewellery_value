@@ -4,10 +4,22 @@ import type { WireTemplate } from "../../src/tools/card";
 import { calcMeltValue, ESTIMATE_DISCLAIMER, meltCard, summarizeMelt, type CalcMeltValueInput } from "../../src/tools/calcMeltValue";
 import { conversionCard, convertWeight, summarizeConversion } from "../../src/tools/convertWeight";
 import { getMetalRate, rateCard, summarizeRate } from "../../src/tools/getMetalRate";
+import { findSimilar, findSimilarCard, summarizeFindSimilar } from "../../src/tools/findSimilar";
 import { listSupported, summarizeSupported, supportedCard } from "../../src/tools/listSupported";
 import type { ToolResult } from "../../src/tools/rates";
+import { searchByWeight, searchByWeightCard, summarizeSearchByWeight } from "../../src/tools/searchByWeight";
 import { fill, parseTemplate, type Filled, type FilledBlock, type ToolResultLike } from "../../src/ui/view/fill";
-import { DOWN, fakeDeps, fxProvider, minutesBefore, SATURDAY_NOON, spotProvider, WEDNESDAY_NOON } from "../tools/fakes";
+import {
+  DOWN,
+  fakeCatalog,
+  fakeDeps,
+  SHOP_PIECE,
+  fxProvider,
+  minutesBefore,
+  SATURDAY_NOON,
+  spotProvider,
+  WEDNESDAY_NOON,
+} from "../tools/fakes";
 
 function wire(template: object): WireTemplate {
   const parsed = parseTemplate(JSON.stringify(template));
@@ -19,6 +31,8 @@ const MELT = wire(meltCard);
 const RATE = wire(rateCard);
 const CONVERSION = wire(conversionCard);
 const SUPPORTED = wire(supportedCard);
+const BY_WEIGHT = wire(searchByWeightCard);
+const SIMILAR = wire(findSimilarCard);
 
 /** The same shape server.ts builds from a tool result. */
 function asCallResult<T>(result: ToolResult<T>, summarize: (value: T) => string): ToolResultLike {
@@ -43,6 +57,8 @@ function texts(block: FilledBlock): string[] {
       return [block.label, ...block.items];
     case "table":
       return [...block.head, ...block.rows.flat()];
+    case "pieces":
+      return [block.linkLabel, ...block.items.flatMap((piece) => [piece.name, piece.details])];
   }
 }
 
@@ -283,15 +299,80 @@ describe("fill on real tool results", () => {
   });
 });
 
+describe("shopping cards", () => {
+  const ROPE = {
+    image: "https://img/p1.webp",
+    name: "Rope Chain",
+    link: "https://www.pcjeweller.com/p1",
+  };
+
+  it("heads the weight card with the range searched and shows each piece's photo, store, weight, and page", async () => {
+    const result = await searchByWeight(
+      { karat: "22K", budget: 1000, country: "US", currency: "USD" },
+      { ...fakeDeps(), catalog: fakeCatalog() },
+    );
+    const filled = card(fill(BY_WEIGHT, asCallResult(result, summarizeSearchByWeight)));
+    expect(filled.blocks[0]).toMatchObject({ kind: "headline", text: "6.36 to 8.48 g of 22K gold" });
+    expect(filled.blocks).toContainEqual({ kind: "row", label: "Gold rate", text: "117.89 USD per gram of 22K" });
+    expect(filled.blocks).toContainEqual({
+      kind: "pieces",
+      linkLabel: "View at store",
+      items: [{ ...ROPE, details: "PC Jeweller, 9.13 g of gold" }],
+    });
+  });
+
+  it("leaves the budget rows out, whole, when the person gave grams", async () => {
+    const result = await searchByWeight(
+      { karat: "22K", min_grams: 8, max_grams: 10, country: "IN" },
+      { ...fakeDeps(), catalog: fakeCatalog() },
+    );
+    const filled = card(fill(BY_WEIGHT, asCallResult(result, summarizeSearchByWeight)));
+    expect(filled.blocks.some((block) => "label" in block && block.label === "Budget")).toBe(false);
+    expect(filled.blocks[0]).toMatchObject({ text: "8.00 to 10.00 g of 22K gold" });
+  });
+
+  it("shows similar pieces with their karat and says the catalog holds no prices", async () => {
+    const result = await findSimilar({ description: "rope chain" }, { ...fakeDeps(), catalog: fakeCatalog() });
+    const filled = card(fill(SIMILAR, asCallResult(result, summarizeFindSimilar)));
+    expect(filled.blocks[0]).toEqual({
+      kind: "pieces",
+      linkLabel: "View at store",
+      items: [{ ...ROPE, details: "PC Jeweller, 22K, 9.13 g of gold" }],
+    });
+    expect(filled.blocks).toContainEqual({ kind: "note", text: "The catalog holds no prices. Each store's page has the price." });
+  });
+
+  it("draws no list when nothing matched, and keeps the warning that says so", async () => {
+    const result = await searchByWeight(
+      { karat: "22K", min_grams: 8, max_grams: 10, country: "IN" },
+      { ...fakeDeps(), catalog: fakeCatalog({ ok: true, value: [] }) },
+    );
+    const filled = card(fill(BY_WEIGHT, asCallResult(result, summarizeSearchByWeight)));
+    expect(filled.blocks.some((block) => block.kind === "pieces")).toBe(false);
+    expect(filled.warnings.join(" ")).toContain("The catalog has no plain 22K gold");
+  });
+
+  it("falls back to the server's text when a piece's photo or page is not an https address", async () => {
+    for (const bad of [{ imageUrl: "http://img/p1.webp" }, { url: "javascript:alert(1)" }]) {
+      const result = await findSimilar(
+        { description: "rope chain" },
+        { ...fakeDeps(), catalog: fakeCatalog({ ok: true, value: [{ ...SHOP_PIECE, ...bad }] }) },
+      );
+      expect(fill(SIMILAR, asCallResult(result, summarizeFindSimilar)).kind, JSON.stringify(bad)).toBe("text");
+    }
+  });
+});
+
 describe("templates", () => {
   it("hold no digit in any fixed word, so no figure hides in a template", () => {
-    for (const template of [MELT, RATE, CONVERSION, SUPPORTED]) {
+    for (const template of [MELT, RATE, CONVERSION, SUPPORTED, BY_WEIGHT, SIMILAR]) {
       const fixed = [
         template.title,
         ...template.blocks.flatMap((block) => [
           ...("label" in block ? [block.label] : []),
           ...("text" in block ? block.text.filter((part) => typeof part === "string") : []),
           ...(block.kind === "table" ? block.columns.map((column) => column.label) : []),
+          ...(block.kind === "pieces" ? [block.link_label, ...block.details.filter((part) => typeof part === "string")] : []),
         ]),
       ];
       for (const words of fixed) expect(words, template.title).not.toMatch(/\d/);

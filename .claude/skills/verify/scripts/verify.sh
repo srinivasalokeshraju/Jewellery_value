@@ -86,7 +86,7 @@ cmd_doctor() {
   pgid="$(ps -o pgid= -p "$listener" | tr -d ' ')"
   [[ "$pgid" == "$WORKER_PGID" ]] || die "port $PORT belongs to pid $listener (group $pgid), not this run's group $WORKER_PGID"
   (cd "$SERVER" && npx tsx scripts/verify-mcp.ts doctor "$URL") >"$EVIDENCE/doctor.json" || { cat "$EVIDENCE/doctor.json" >&2; die "doctor found problems"; }
-  echo "ok   port $PORT owned by this run's group $WORKER_PGID; 4 tools with titles, readOnlyHint, and cards"
+  echo "ok   port $PORT owned by this run's group $WORKER_PGID; 6 tools with titles, readOnlyHint, and cards"
 }
 
 cmd_env() {
@@ -135,10 +135,11 @@ cmd_kv() {
 
 cmd_cards() {
   load
+  # Rebuild every time, so a second call after an edit shoots the new cards, not the copy the server already holds.
+  (cd "$SERVER" && npm run --silent ui:preview) >"$EVIDENCE/cards-build.log"
+  mkdir -p "$EVIDENCE/cards"
+  cp "$SERVER/.preview/index.html" "$EVIDENCE/cards/index.html"
   if ! alive "$CARDS_PGID"; then
-    (cd "$SERVER" && npm run --silent ui:preview) >"$EVIDENCE/cards-build.log"
-    mkdir -p "$EVIDENCE/cards"
-    cp "$SERVER/.preview/index.html" "$EVIDENCE/cards/index.html"
     CARDS_PORT="$(free_port)"
     set -m
     nohup python3 -m http.server "$CARDS_PORT" --bind 127.0.0.1 --directory "$EVIDENCE/cards" >"$SCRATCH/cards.log" 2>&1 </dev/null &

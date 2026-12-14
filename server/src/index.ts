@@ -8,6 +8,7 @@ import { goldApiProvider } from "./rates/providers/goldApi";
 import { xausProvider } from "./rates/providers/xaus";
 import type { FetchJson } from "./rates/types";
 import { logUsage } from "./log";
+import type { Catalog } from "./tools/catalog";
 import { buildServer } from "./server";
 import { REFRESH_GAP_MS, spaced } from "./tools/refresh";
 import { bounded, frankfurterCodes, sharedFetches, spacing, type UpstreamDeps } from "./tools/upstream";
@@ -15,6 +16,10 @@ import { bounded, frankfurterCodes, sharedFetches, spacing, type UpstreamDeps } 
 export interface Env {
   RATES: KVNamespace;
   RL: RateLimit;
+  /** Catalog searches per IP address: each search_by_weight or find_similar call spends one, even inside a batch. */
+  SEARCH_RL: RateLimit;
+  /** The jewellery catalog Worker's Shop entry point, through a service binding. */
+  CATALOG?: Catalog;
 }
 
 const MAX_BATCH = 10;
@@ -90,8 +95,13 @@ async function screenBody(request: Request): Promise<Request | Response> {
   return new Request(request, { body: bytes });
 }
 
+/** The caller's IP address, which every limit is keyed on. Cloudflare sets this header; a caller cannot. */
+function caller(request: Request): string {
+  return request.headers.get("cf-connecting-ip") ?? "local";
+}
+
 async function guardMcp(request: Request, env: Env): Promise<Request | Response> {
-  const { success } = await env.RL.limit({ key: request.headers.get("cf-connecting-ip") ?? "local" });
+  const { success } = await env.RL.limit({ key: caller(request) });
   if (!success) return new Response("Too many requests. Try again in a minute.", { status: 429 });
   return screenBody(request);
 }
@@ -101,7 +111,13 @@ export default {
     const admitted = new URL(request.url).pathname === "/mcp" ? await guardMcp(request, env) : request;
     if (admitted instanceof Response) return admitted;
     const cache = new KvCache(env.RATES);
-    const deps = { ...bounded(toolDeps(cache), cache, shared, fxGate), logUsage };
+    const key = caller(request);
+    const deps = {
+      ...bounded(toolDeps(cache), cache, shared, fxGate),
+      logUsage,
+      ...(env.CATALOG ? { catalog: env.CATALOG } : {}),
+      admitSearch: async () => (await env.SEARCH_RL.limit({ key })).success,
+    };
     return createMcpHandler(() => buildServer(deps))(admitted, env, ctx);
   },
 

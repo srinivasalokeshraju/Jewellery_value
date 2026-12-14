@@ -1,11 +1,11 @@
 ---
 name: verify
-description: Drive the melt-value MCP server (a Cloudflare Worker in server/) the way an MCP host does, and keep the proof. Starts a private local Worker, calls its four tools over HTTP, checks the cron rate refresh, the request guards, and the cards, and can run the plugin in headless Claude. Use it to prove a server, card, or plugin change works in the running app, not only in Vitest.
+description: Drive the melt-value MCP server (a Cloudflare Worker in server/) the way an MCP host does, and keep the proof. Starts a private local Worker, calls its six tools over HTTP, checks the cron rate refresh, the request guards, and the cards, and can run the plugin in headless Claude. Use it to prove a server, card, or plugin change works in the running app, not only in Vitest.
 ---
 
 # Verify the melt-value server
 
-The user surface is the MCP endpoint `/mcp`. A host such as Claude lists four read-only tools there (`get_metal_rate`, `convert_weight`, `calc_melt_value`, `list_supported`), calls them, and shows each result as text or as a card (an MCP Apps `ui://` resource). A host that supports the MCP Skills extension also lists and loads the server's two skills. The plugin in `plugin/` is a second surface that runs on top of the same endpoint.
+The user surface is the MCP endpoint `/mcp`. A host such as Claude lists six read-only tools there (`get_metal_rate`, `convert_weight`, `calc_melt_value`, `list_supported`, and the shopping tools `search_by_weight` and `find_similar`, which read the jewellery catalog through the `CATALOG` service binding), calls them, and shows each result as text or as a card (an MCP Apps `ui://` resource). A host that supports the MCP Skills extension also lists and loads the server's two skills. The plugin in `plugin/` is a second surface that runs on top of the same endpoint.
 
 Every command below runs from the repository root. `V=.claude/skills/verify/scripts/verify.sh`.
 
@@ -28,7 +28,7 @@ Each `up` starts a new run and makes it the current one. Two runs can live side 
 $V doctor
 ```
 
-Read-only. It passes when the worker process group this run started is alive, the port's listener belongs to that group, and the endpoint lists exactly the four tools, each with a title, `readOnlyHint: true`, and a non-empty card. It writes `evidence/doctor.json`. Run it first whenever a call fails or the instance looks wrong. If it says the port belongs to another group, do not drive that instance: start a new run.
+Read-only. It passes when the worker process group this run started is alive, the port's listener belongs to that group, and the endpoint lists exactly the six tools, each with a title, `readOnlyHint: true`, and a non-empty card. It writes `evidence/doctor.json`. Run it first whenever a call fails or the instance looks wrong. If it says the port belongs to another group, do not drive that instance: start a new run.
 
 ## Drive
 
@@ -69,6 +69,7 @@ $V down
 - `.claude/skills/verify/scripts/verify.sh`: the driver above. Run it with no arguments for its usage.
 - `.claude/skills/verify/scripts/shoot-cards.mjs <preview url> <out dir>`: the card shooter behind `cards`. It scrolls each card into view, waits until it has drawn, and fails if one never does.
 - `server/scripts/verify-mcp.ts`: the MCP client it uses. `npx tsx scripts/verify-mcp.ts doctor <url>`, `call <url> <tool> '<json>'`, or `skills <url> [2026]`, from `server/`. It prints one JSON document.
+- `.claude/skills/verify/scripts/check-shop.mjs <evidence.json> [--karat K] [--type T] [--min G] [--max G] [--links N]`: checks every product in a shopping result: fields present, karat, type, and weight in range, no price, and optionally the first N buy links.
 - `server/scripts/smoke-mcp.ts <url>`: the release smoke test. It calls all four tools and a refusal and exits non-zero on the first failure. Run it against `$URL` for a quick end-to-end pass.
 
 ## Limits

@@ -93,6 +93,10 @@ try {
           )
           .then(() => true)
           .catch(() => false);
+        // A shopping card's photos load from the stores' hosts; wait until each has loaded or failed.
+        await frame
+          .waitForFunction(() => [...document.images].every((image) => image.complete), null, { timeout: 15_000 })
+          .catch(() => {});
         const name = String(i + 1).padStart(2, "0");
         if (!drawn) blank.push(`${theme}-${width}-${name}`);
         const height = await frame.evaluate(() => document.documentElement.scrollHeight);
