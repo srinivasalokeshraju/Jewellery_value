@@ -1,6 +1,6 @@
 {
   "name": "melt-value",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Guides a melt-value estimate for gold and silver jewellery, and finds gold jewellery to buy by weight, budget, style, or photo, with every number from the melt-value server.",
   "author": { "name": "srinivasalokeshraju", "url": "https://github.com/srinivasalokeshraju" },
   "homepage": "https://github.com/srinivasalokeshraju/Jewellery_value",

@@ -9,7 +9,8 @@ Guidance for changing the melt-value Claude plugin. The plugin itself lives in `
 | `plugin/skills/value-jewellery/SKILL.md` | the guided valuation flow and the result format |
 | `plugin/skills/hallmark-reference/SKILL.md` | purity marks by country, and the plated or filled marks |
 | `plugin/skills/shop-jewellery/SKILL.md` | finding gold jewellery by budget, weight, style, or photo, with no price |
-| `plugin/commands/*.md` | `/melt-value`, `/gold-rate`, `/silver-rate`, `/shop-jewellery` |
+| `plugin/commands/*.md` | `/melt-value`, `/gold-rate`, `/silver-rate`, `/shop-jewellery`. Each one points at a skill's flow and holds none of its own. |
+| `plugin-dev/shared-rules.md` | the answering rules every skill that gives tool figures shares. `npm run skills:build` writes them into each skill. |
 | `plugin/.mcp.json` | the hosted server URL. Tests use `plugin-dev/test/local-mcp.json` instead. |
 | `plugin/.claude-plugin/plugin.json` | name and version. Raise `version` when behaviour changes. |
 | `plugin-dev/test/run-scenario.mjs` | runs one scenario in headless Claude Code against a local Worker |
@@ -24,7 +25,13 @@ Put nothing in `plugin/` that a user does not need. The directory scans every fi
 - The model repeats every server warning, at the strength the server gave it.
 - On an error, the model tells the person what the error's `fix` says and does not estimate.
 - Every result says it is an estimate from the stated weight and purity, not an appraisal or an offer to buy.
-- These rules repeat `server/src/instructions.ts`. Change both together.
+- These rules repeat `server/src/instructions.ts`, the shorter version for clients without skills. Change both together.
+
+## Write each rule and flow once
+
+- A rule that more than one skill needs goes in `plugin-dev/shared-rules.md`. A skill takes it by holding the shared-rules marker lines, and `npm run skills:build` in `server/` writes the rules between them. Never edit the block in a skill. `server/test/tools/skills.test.ts` fails while a block differs from the file.
+- A rule only one skill needs stays in that skill, below the block.
+- A command runs a skill's flow. It names the skill and passes the person's words, and holds no steps of its own.
 
 ## The server also serves the skills
 
