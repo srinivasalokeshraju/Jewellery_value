@@ -34,6 +34,25 @@ export const findSimilarOutput = z.object({
 export type FindSimilarInput = z.infer<typeof findSimilarInput>;
 export type FindSimilarOutput = z.infer<typeof findSimilarOutput>;
 
+/**
+ * True for an https link to a named public host. Refuses a user name or password in the link, localhost, raw IP
+ * addresses, single-label names, and our own Workers and domain. The catalog checks every redirect the same way.
+ */
+export function publicImageLink(link: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(link);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:" || url.username !== "" || url.password !== "") return false;
+  const host = url.hostname.toLowerCase().replace(/\.$/, "");
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".workers.dev")) return false;
+  if (host === "meltvalue.dev" || host.endsWith(".meltvalue.dev")) return false;
+  if (/^[\d.]+$/.test(host) || host.includes(":") || host.startsWith("[")) return false;
+  return host.includes(".");
+}
+
 export async function findSimilar(input: FindSimilarInput, deps: ToolDeps): Promise<ToolResult<FindSimilarOutput>> {
   const description = input.description?.trim() ?? "";
   if (input.image_url === undefined && description === "") {
@@ -41,6 +60,13 @@ export async function findSimilar(input: FindSimilarInput, deps: ToolDeps): Prom
       code: "missing_query",
       message: "No photo link and no description were given.",
       fix: "Describe the piece in words and pass description, or pass a direct https image link as image_url.",
+    });
+  }
+  if (input.image_url !== undefined && !publicImageLink(input.image_url)) {
+    return failed({
+      code: "not_an_image",
+      message: "The image link must be a plain https link to a public website.",
+      fix: "Ask the person for a direct https link to the image on a public website, or describe the piece in words and pass description.",
     });
   }
   let karat: string | undefined;

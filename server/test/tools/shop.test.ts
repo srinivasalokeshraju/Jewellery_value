@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Catalog } from "../../src/tools/catalog";
-import { findSimilar, summarizeFindSimilar } from "../../src/tools/findSimilar";
+import { findSimilar, publicImageLink, summarizeFindSimilar } from "../../src/tools/findSimilar";
 import type { ToolResult } from "../../src/tools/rates";
 import { RATE_ONLY_NOTE, searchByWeight, summarizeSearchByWeight, type SearchByWeightInput } from "../../src/tools/searchByWeight";
 import { fakeCatalog, fakeDeps, SHOP_PIECE } from "./fakes";
@@ -127,5 +127,23 @@ describe("findSimilar", () => {
     ["the least above the most", { description: "chain", min_grams: 5, max_grams: 2 }, "invalid_range"],
   ])("refuses %s", async (_name, input, expected) => {
     expect(code(await findSimilar(input, { ...fakeDeps(), catalog: fakeCatalog() }))).toBe(expected);
+  });
+
+  it("refuses a photo link to a private or own host before the catalog sees it", async () => {
+    for (const link of [
+      "https://user:pass@cdn.shopify.com/a.jpg",
+      "https://localhost/a.jpg",
+      "https://127.0.0.1/a.jpg",
+      "https://[::1]/a.jpg",
+      "https://169.254.169.254/latest",
+      "https://intranet/a.jpg",
+      "https://jewellery-catalog.example.workers.dev/search",
+      "https://mcp.meltvalue.dev/mcp",
+    ]) {
+      const catalog = fakeCatalog();
+      expect(code(await findSimilar({ image_url: link }, { ...fakeDeps(), catalog })), link).toBe("not_an_image");
+      expect(catalog.queries, link).toEqual([]);
+    }
+    expect(publicImageLink("https://cdn.shopify.com/s/files/a.jpg")).toBe(true);
   });
 });

@@ -92,7 +92,8 @@ export async function findPieces(
         ok: false,
         error: {
           code: "not_an_image",
-          message: `The link did not give a usable image. ${result.message}`,
+          message:
+            "The link did not give a usable image: it did not answer, or it was not a JPEG, PNG, GIF, or WebP image of at most 8 MB.",
           fix: "Ask the person for a direct https link to a JPEG, PNG, GIF, or WebP image, or describe the piece in words and pass description.",
         },
       };
