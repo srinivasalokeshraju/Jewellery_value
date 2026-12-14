@@ -117,15 +117,13 @@ export const findSimilarCard: CardTemplate<FindSimilarOutput> = {
   title: "Similar jewellery",
   blocks: [
     {
-      kind: "table",
+      kind: "pieces",
       each: "products",
-      columns: [
-        { label: "Piece", at: "title" },
-        { label: "Store", at: "store" },
-        { label: "Karat", at: "karat" },
-        { label: "Gold (g)", at: "weight_g" },
-        { label: "Buy at", at: "url" },
-      ],
+      image: "image_url",
+      name: "title",
+      details: [at("store"), ", ", at("karat"), ", ", at("weight_g"), " g of gold"],
+      link: "url",
+      link_label: "View at store",
     },
     { kind: "note", text: [at("note")] },
   ],

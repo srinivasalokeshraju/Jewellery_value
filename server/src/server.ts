@@ -11,6 +11,7 @@ import { conversionCard, convertWeight, convertWeightInput, convertWeightOutput,
 import { getMetalRate, getMetalRateInput, getMetalRateOutput, rateCard, summarizeRate } from "./tools/getMetalRate";
 import { listSupported, listSupportedInput, listSupportedOutput, summarizeSupported, supportedCard } from "./tools/listSupported";
 import type { ToolDeps, ToolResult } from "./tools/rates";
+import { PHOTO_HOSTS } from "./tools/catalog";
 import {
   searchByWeight,
   searchByWeightCard,
@@ -34,6 +35,8 @@ interface ToolSpec<I extends z.ZodObject, O extends z.ZodObject> {
   summarize: (output: z.infer<O>) => string;
   /** Required, so the tool list is the card list. Its pointers are checked against this tool's output type. */
   card: CardTemplate<z.infer<O>>;
+  /** Origins the card may load images from. Absent: the card loads nothing from the network. */
+  photoHosts?: readonly string[];
 }
 
 function field(input: object, name: "country" | "city" | "metal"): string | null {
@@ -47,9 +50,10 @@ function register<I extends z.ZodObject, O extends z.ZodObject>(server: McpServe
   const outputSchema: z.ZodObject = spec.outputSchema;
   const resourceUri = cardUri(name);
   // The document is built per read, not at registration: index.ts builds a server per request, and most requests read no card.
-  // No `_meta.ui.csp` on the resource: an absent CSP means the card may load nothing from the network.
+  // An absent `_meta.ui.csp` means the card may load nothing from the network. A shopping card names its photo hosts.
+  const meta = spec.photoHosts === undefined ? {} : { _meta: { ui: { csp: { resourceDomains: [...spec.photoHosts] } } } };
   registerAppResource(server, title, resourceUri, { mimeType: RESOURCE_MIME_TYPE }, () => ({
-    contents: [{ uri: resourceUri, mimeType: RESOURCE_MIME_TYPE, text: cardDocument(card) }],
+    contents: [{ uri: resourceUri, mimeType: RESOURCE_MIME_TYPE, text: cardDocument(card), ...meta }],
   }));
   const config = {
     title,
@@ -150,6 +154,7 @@ export function buildServer(deps: ServerDeps): McpServer {
       run: searchByWeight,
       summarize: summarizeSearchByWeight,
       card: searchByWeightCard,
+      photoHosts: PHOTO_HOSTS,
     },
     deps,
   );
@@ -165,6 +170,7 @@ export function buildServer(deps: ServerDeps): McpServer {
       run: findSimilar,
       summarize: summarizeFindSimilar,
       card: findSimilarCard,
+      photoHosts: PHOTO_HOSTS,
     },
     deps,
   );

@@ -54,6 +54,18 @@ export const productSchema = z.object({
 
 export type Product = z.infer<typeof productSchema>;
 
+/**
+ * The hosts that serve the catalog's photos, one per store. A shopping card may load images from these and from nothing else.
+ * A store whose photos move to a new host shows an empty frame until its host is added here.
+ */
+export const PHOTO_HOSTS = [
+  "https://*.bluestone.com",
+  "https://www.candere.com",
+  "https://cdn.shopify.com",
+  "https://pcj-assets.blr1.cdn.digitaloceanspaces.com",
+  "https://sencowebfiles.s3.ap-south-1.amazonaws.com",
+] as const;
+
 const UNAVAILABLE: ToolError = {
   code: "catalog_unavailable",
   message: "The jewellery catalog did not answer.",

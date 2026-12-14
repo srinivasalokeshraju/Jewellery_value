@@ -135,10 +135,11 @@ cmd_kv() {
 
 cmd_cards() {
   load
+  # Rebuild every time, so a second call after an edit shoots the new cards, not the copy the server already holds.
+  (cd "$SERVER" && npm run --silent ui:preview) >"$EVIDENCE/cards-build.log"
+  mkdir -p "$EVIDENCE/cards"
+  cp "$SERVER/.preview/index.html" "$EVIDENCE/cards/index.html"
   if ! alive "$CARDS_PGID"; then
-    (cd "$SERVER" && npm run --silent ui:preview) >"$EVIDENCE/cards-build.log"
-    mkdir -p "$EVIDENCE/cards"
-    cp "$SERVER/.preview/index.html" "$EVIDENCE/cards/index.html"
     CARDS_PORT="$(free_port)"
     set -m
     nohup python3 -m http.server "$CARDS_PORT" --bind 127.0.0.1 --directory "$EVIDENCE/cards" >"$SCRATCH/cards.log" 2>&1 </dev/null &
