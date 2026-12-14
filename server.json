@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.srinivasalokeshraju/melt-value",
+  "title": "Melt Value: gold and silver jewellery",
+  "description": "Melt value of gold and silver jewellery at live spot in any currency; finds Indian gold by weight.",
+  "version": "1.0.0",
+  "repository": {
+    "url": "https://github.com/srinivasalokeshraju/Jewellery_value",
+    "source": "github"
+  },
+  "websiteUrl": "https://github.com/srinivasalokeshraju/Jewellery_value",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.meltvalue.dev/mcp"
+    }
+  ]
+}
