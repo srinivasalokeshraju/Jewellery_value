@@ -6,7 +6,7 @@ This directory is the maintained source for verifying what a user of the melt-va
 
 - `server/node_modules` is installed (`cd server && npm ci`).
 - Start a private run with `.claude/skills/verify/scripts/verify.sh up`. It prints the MCP URL.
-- `verify.sh doctor` passes. It requires the port to belong to this run and the endpoint to list four tools.
+- `verify.sh doctor` passes. It requires the port to belong to this run and the endpoint to list six tools.
 - The local KV starts empty. Rates come from the live providers on first use, so the machine needs network access.
 - Never drive an instance that this run did not start, such as a developer's `npm run dev` on port 8787.
 
@@ -39,4 +39,6 @@ Each feature file starts with an H1 title and one paragraph on the user-visible 
 - [Request guards](./request-guards.md): the rate limit, the batch limit, and the body limit on `/mcp`.
 - [Cards](./cards.md): the MCP Apps card for each tool, in both themes, at full and phone width.
 - [Skills](./skills.md): the plugin's skills served over the MCP Skills extension.
+- [Search by weight](./search-by-weight.md): `search_by_weight`, a budget or gram range to plain gold pieces from the catalog, with no price.
+- [Find similar](./find-similar.md): `find_similar`, pieces like a photo link or a description, and photo privacy.
 - [Plugin](./plugin.md): the Claude plugin, driven in headless Claude against this run's Worker.

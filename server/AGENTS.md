@@ -1,6 +1,6 @@
 # server/AGENTS.md
 
-The melt-value MCP server. It is a Cloudflare Worker that serves four read-only tools: `get_metal_rate`, `convert_weight`, `calc_melt_value`, and `list_supported`. Each tool links to a card, an MCP Apps `ui://` HTML resource that a host can show in place of the text result.
+The melt-value MCP server. It is a Cloudflare Worker that serves six read-only tools: `get_metal_rate`, `convert_weight`, `calc_melt_value`, `list_supported`, and the shopping tools `search_by_weight` and `find_similar`. The shopping tools read the private jewellery catalog through the `CATALOG` service binding (`src/tools/catalog.ts` checks every answer), and return no price. Each tool links to a card, an MCP Apps `ui://` HTML resource that a host can show in place of the text result.
 
 ## Layers
 

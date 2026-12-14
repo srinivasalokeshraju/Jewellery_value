@@ -7,16 +7,18 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { MemoryCache } from "../src/rates/cache";
 import { buildServer } from "../src/server";
-import { DOWN, fakeDeps, minutesBefore, SATURDAY_NOON, spotProvider, WEDNESDAY_NOON } from "../test/tools/fakes";
+import { DOWN, fakeCatalog, fakeDeps, minutesBefore, SATURDAY_NOON, SHOP_PIECE, spotProvider, WEDNESDAY_NOON } from "../test/tools/fakes";
 
 const SERVER = fileURLToPath(new URL("..", import.meta.url));
 const OUT = `${SERVER}.preview/`;
 
 interface Scenario {
   label: string;
-  tool: "get_metal_rate" | "convert_weight" | "calc_melt_value" | "list_supported";
+  tool: "get_metal_rate" | "convert_weight" | "calc_melt_value" | "list_supported" | "search_by_weight" | "find_similar";
   arguments: Record<string, unknown>;
   fakes?: Parameters<typeof fakeDeps>[0];
+  /** The catalog the shopping tools read. Every scenario gets one. */
+  catalog?: ReturnType<typeof fakeCatalog>;
 }
 
 const bothDown = { primary: spotProvider("gold-api.com", () => DOWN), fallback: spotProvider("xaus.com", () => DOWN) };
@@ -29,6 +31,27 @@ function oldSpot(minutes: number): MemoryCache {
 }
 
 const ring = { metal: "gold", weight: 10, unit: "g", purity: "22K", country: "IN", currency: "INR", non_metal_weight: 0.5 };
+
+const pieces = {
+  ok: true,
+  value: [
+    SHOP_PIECE,
+    {
+      ...SHOP_PIECE,
+      store: "Senco Gold & Diamonds",
+      title: "Artistic Rope Gold Chain With A Long Name That Wraps",
+      weightG: "8.4",
+      url: "https://sencogoldanddiamonds.com/jewellery/artistic-rope-gold-chain",
+    },
+    {
+      ...SHOP_PIECE,
+      store: "BlueStone",
+      title: "The Rolfo Gold Chain",
+      weightG: "7.02",
+      url: "https://www.bluestone.com/jewellery/the-rolfo-gold-chain~1.html",
+    },
+  ],
+};
 
 const SCENARIOS: Scenario[] = [
   { label: "Melt value, rupees, with a currency conversion", tool: "calc_melt_value", arguments: ring },
@@ -68,10 +91,34 @@ const SCENARIOS: Scenario[] = [
     arguments: { value: 1, from_unit: "q".repeat(65), to_unit: "g" },
   },
   { label: "Supported units and marks", tool: "list_supported", arguments: {} },
+  {
+    label: "Search by weight, a budget in rupees",
+    tool: "search_by_weight",
+    arguments: { karat: "22K", type: "chain", budget: 100000, country: "IN", currency: "INR" },
+    catalog: fakeCatalog(pieces),
+  },
+  {
+    label: "Search by weight, nothing in the range",
+    tool: "search_by_weight",
+    arguments: { karat: "22K", type: "bangle", budget: 2000, country: "IN", currency: "INR" },
+    catalog: fakeCatalog({ ok: true, value: [] }),
+  },
+  {
+    label: "Find similar, by a description",
+    tool: "find_similar",
+    arguments: { description: "thin rope chain" },
+    catalog: fakeCatalog(pieces),
+  },
+  {
+    label: "Find similar, not an image (tool error)",
+    tool: "find_similar",
+    arguments: { image_url: "https://example.com/" },
+    catalog: fakeCatalog({ ok: false, code: "not_an_image", message: "not an image of at most 8 MB (text/html) at example.com" }),
+  },
 ];
 
 async function run(scenario: Scenario) {
-  const server = buildServer({ ...fakeDeps(scenario.fakes), logUsage: () => {} });
+  const server = buildServer({ ...fakeDeps(scenario.fakes), catalog: scenario.catalog ?? fakeCatalog(), logUsage: () => {} });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "preview", version: "0" });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);

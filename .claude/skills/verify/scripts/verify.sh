@@ -86,7 +86,7 @@ cmd_doctor() {
   pgid="$(ps -o pgid= -p "$listener" | tr -d ' ')"
   [[ "$pgid" == "$WORKER_PGID" ]] || die "port $PORT belongs to pid $listener (group $pgid), not this run's group $WORKER_PGID"
   (cd "$SERVER" && npx tsx scripts/verify-mcp.ts doctor "$URL") >"$EVIDENCE/doctor.json" || { cat "$EVIDENCE/doctor.json" >&2; die "doctor found problems"; }
-  echo "ok   port $PORT owned by this run's group $WORKER_PGID; 4 tools with titles, readOnlyHint, and cards"
+  echo "ok   port $PORT owned by this run's group $WORKER_PGID; 6 tools with titles, readOnlyHint, and cards"
 }
 
 cmd_env() {

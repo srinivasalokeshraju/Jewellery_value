@@ -39,7 +39,14 @@ describe("MCP server", () => {
   it("lists exactly four read-only tools", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name).toSorted()).toEqual(["calc_melt_value", "convert_weight", "get_metal_rate", "list_supported"]);
+    expect(tools.map((tool) => tool.name).toSorted()).toEqual([
+      "calc_melt_value",
+      "convert_weight",
+      "find_similar",
+      "get_metal_rate",
+      "list_supported",
+      "search_by_weight",
+    ]);
     for (const tool of tools) {
       expect(tool.annotations?.readOnlyHint, tool.name).toBe(true);
       expect(tool.annotations?.title, tool.name).toBe(tool.title);

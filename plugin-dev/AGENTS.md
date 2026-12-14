@@ -1,6 +1,6 @@
 # plugin-dev/AGENTS.md
 
-Guidance for changing the melt-value Claude plugin. The plugin itself lives in `plugin/`: two skills, three commands, and an `.mcp.json` that points at the hosted server. It holds prompts and no code that computes. This folder holds what users must not receive: this guide and `test/`, the tools that check real conversations. Only `plugin/` ships to the plugin directory.
+Guidance for changing the melt-value Claude plugin. The plugin itself lives in `plugin/`: three skills, four commands, and an `.mcp.json` that points at the hosted server. It holds prompts and no code that computes. This folder holds what users must not receive: this guide and `test/`, the tools that check real conversations. Only `plugin/` ships to the plugin directory.
 
 ## What each file does
 
@@ -8,7 +8,8 @@ Guidance for changing the melt-value Claude plugin. The plugin itself lives in `
 |---|---|
 | `plugin/skills/value-jewellery/SKILL.md` | the guided valuation flow and the result format |
 | `plugin/skills/hallmark-reference/SKILL.md` | purity marks by country, and the plated or filled marks |
-| `plugin/commands/*.md` | `/melt-value`, `/gold-rate`, `/silver-rate` |
+| `plugin/skills/shop-jewellery/SKILL.md` | finding gold jewellery by budget, weight, style, or photo, with no price |
+| `plugin/commands/*.md` | `/melt-value`, `/gold-rate`, `/silver-rate`, `/shop-jewellery` |
 | `plugin/.mcp.json` | the hosted server URL. Tests use `plugin-dev/test/local-mcp.json` instead. |
 | `plugin/.claude-plugin/plugin.json` | name and version. Raise `version` when behaviour changes. |
 | `plugin-dev/test/run-scenario.mjs` | runs one scenario in headless Claude Code against a local Worker |

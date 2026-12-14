@@ -12,6 +12,7 @@ import {
   type SpotQuote,
   type SpotSource,
 } from "../../src/rates/types";
+import type { Catalog, ShopQuery } from "../../src/tools/catalog";
 import type { ToolDeps } from "../../src/tools/rates";
 import type { FetchCodes } from "../../src/tools/upstream";
 
@@ -84,5 +85,33 @@ export function fakeDeps(options: Options = {}): ToolDeps & { events: RateLogEve
     ],
     fxProviders: [options.fx ?? fxProvider(undefined, now)],
     fetchCurrencyCodes: options.codes ?? NO_LIST,
+  };
+}
+
+/** A catalog piece as the Shop entry point sends it. */
+export const SHOP_PIECE = {
+  store: "PC Jeweller",
+  title: "Rope Chain",
+  type: "chain",
+  karat: "22K",
+  colour: "Yellow",
+  weightG: "9.125",
+  url: "https://www.pcjeweller.com/p1",
+  imageUrl: "https://img/p1.webp",
+};
+
+/** A catalog that answers every search the same way and records each query. */
+export function fakeCatalog(
+  answer: unknown = { ok: true, value: [SHOP_PIECE] },
+  lightest: unknown = "0.50",
+): Catalog & { queries: ShopQuery[] } {
+  const queries: ShopQuery[] = [];
+  return {
+    queries,
+    find: (query) => {
+      queries.push(query);
+      return Promise.resolve(answer);
+    },
+    lightest: () => Promise.resolve(lightest),
   };
 }

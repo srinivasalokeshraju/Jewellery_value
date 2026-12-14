@@ -4,10 +4,12 @@ import type { WireTemplate } from "../../src/tools/card";
 import { calcMeltValue, ESTIMATE_DISCLAIMER, meltCard, summarizeMelt, type CalcMeltValueInput } from "../../src/tools/calcMeltValue";
 import { conversionCard, convertWeight, summarizeConversion } from "../../src/tools/convertWeight";
 import { getMetalRate, rateCard, summarizeRate } from "../../src/tools/getMetalRate";
+import { findSimilar, findSimilarCard, summarizeFindSimilar } from "../../src/tools/findSimilar";
 import { listSupported, summarizeSupported, supportedCard } from "../../src/tools/listSupported";
 import type { ToolResult } from "../../src/tools/rates";
+import { searchByWeight, searchByWeightCard, summarizeSearchByWeight } from "../../src/tools/searchByWeight";
 import { fill, parseTemplate, type Filled, type FilledBlock, type ToolResultLike } from "../../src/ui/view/fill";
-import { DOWN, fakeDeps, fxProvider, minutesBefore, SATURDAY_NOON, spotProvider, WEDNESDAY_NOON } from "../tools/fakes";
+import { DOWN, fakeCatalog, fakeDeps, fxProvider, minutesBefore, SATURDAY_NOON, spotProvider, WEDNESDAY_NOON } from "../tools/fakes";
 
 function wire(template: object): WireTemplate {
   const parsed = parseTemplate(JSON.stringify(template));
@@ -19,6 +21,8 @@ const MELT = wire(meltCard);
 const RATE = wire(rateCard);
 const CONVERSION = wire(conversionCard);
 const SUPPORTED = wire(supportedCard);
+const BY_WEIGHT = wire(searchByWeightCard);
+const SIMILAR = wire(findSimilarCard);
 
 /** The same shape server.ts builds from a tool result. */
 function asCallResult<T>(result: ToolResult<T>, summarize: (value: T) => string): ToolResultLike {
@@ -283,9 +287,46 @@ describe("fill on real tool results", () => {
   });
 });
 
+describe("shopping cards", () => {
+  it("heads the weight card with the range searched and lists each piece with its store, weight, and buy link", async () => {
+    const result = await searchByWeight(
+      { karat: "22K", budget: 1000, country: "US", currency: "USD" },
+      { ...fakeDeps(), catalog: fakeCatalog() },
+    );
+    const filled = card(fill(BY_WEIGHT, asCallResult(result, summarizeSearchByWeight)));
+    expect(filled.blocks[0]).toMatchObject({ kind: "headline", text: "6.36 to 8.48 g of 22K gold" });
+    expect(filled.blocks).toContainEqual({ kind: "row", label: "Gold rate", text: "117.89 USD per gram of 22K" });
+    expect(filled.blocks).toContainEqual({
+      kind: "table",
+      head: ["Piece", "Store", "Gold (g)", "Buy at"],
+      rows: [["Rope Chain", "PC Jeweller", "9.13", "https://www.pcjeweller.com/p1"]],
+    });
+  });
+
+  it("leaves the budget rows out, whole, when the person gave grams", async () => {
+    const result = await searchByWeight(
+      { karat: "22K", min_grams: 8, max_grams: 10, country: "IN" },
+      { ...fakeDeps(), catalog: fakeCatalog() },
+    );
+    const filled = card(fill(BY_WEIGHT, asCallResult(result, summarizeSearchByWeight)));
+    expect(filled.blocks.some((block) => "label" in block && block.label === "Budget")).toBe(false);
+    expect(filled.blocks[0]).toMatchObject({ text: "8.00 to 10.00 g of 22K gold" });
+  });
+
+  it("lists similar pieces with their karat and says the catalog holds no prices", async () => {
+    const result = await findSimilar({ description: "rope chain" }, { ...fakeDeps(), catalog: fakeCatalog() });
+    const filled = card(fill(SIMILAR, asCallResult(result, summarizeFindSimilar)));
+    expect(filled.blocks[0]).toMatchObject({
+      kind: "table",
+      rows: [["Rope Chain", "PC Jeweller", "22K", "9.13", "https://www.pcjeweller.com/p1"]],
+    });
+    expect(filled.blocks).toContainEqual({ kind: "note", text: "The catalog holds no prices. Each store's page has the price." });
+  });
+});
+
 describe("templates", () => {
   it("hold no digit in any fixed word, so no figure hides in a template", () => {
-    for (const template of [MELT, RATE, CONVERSION, SUPPORTED]) {
+    for (const template of [MELT, RATE, CONVERSION, SUPPORTED, BY_WEIGHT, SIMILAR]) {
       const fixed = [
         template.title,
         ...template.blocks.flatMap((block) => [

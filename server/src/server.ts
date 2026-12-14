@@ -6,10 +6,18 @@ import { SKILLS } from "./skills";
 import type { UsageEntry } from "./log";
 import { calcMeltValue, calcMeltValueInput, calcMeltValueOutput, meltCard, summarizeMelt } from "./tools/calcMeltValue";
 import type { CardTemplate } from "./tools/card";
+import { findSimilar, findSimilarCard, findSimilarInput, findSimilarOutput, summarizeFindSimilar } from "./tools/findSimilar";
 import { conversionCard, convertWeight, convertWeightInput, convertWeightOutput, summarizeConversion } from "./tools/convertWeight";
 import { getMetalRate, getMetalRateInput, getMetalRateOutput, rateCard, summarizeRate } from "./tools/getMetalRate";
 import { listSupported, listSupportedInput, listSupportedOutput, summarizeSupported, supportedCard } from "./tools/listSupported";
 import type { ToolDeps, ToolResult } from "./tools/rates";
+import {
+  searchByWeight,
+  searchByWeightCard,
+  searchByWeightInput,
+  searchByWeightOutput,
+  summarizeSearchByWeight,
+} from "./tools/searchByWeight";
 import { cardDocument, cardUri } from "./ui/document";
 
 export interface ServerDeps extends ToolDeps {
@@ -127,6 +135,36 @@ export function buildServer(deps: ServerDeps): McpServer {
       run: listSupported,
       summarize: summarizeSupported,
       card: supportedCard,
+    },
+    deps,
+  );
+  register<typeof searchByWeightInput, typeof searchByWeightOutput>(
+    server,
+    {
+      name: "search_by_weight",
+      title: "Gold jewellery by weight",
+      description:
+        "Finds plain gold jewellery from Indian stores by gold weight. Give a karat and either a budget, which becomes a gram range at today's gold rate alone (the most is the budget divided by the rate per gram, the least 75 percent of that), or a gram range. It can keep to one type and rank by style words. Each piece has a title, store, karat, gold weight, image link, and buy link, and no price. It returns the range searched, how a budget became grams, any warnings, and the inputs.",
+      inputSchema: searchByWeightInput,
+      outputSchema: searchByWeightOutput,
+      run: searchByWeight,
+      summarize: summarizeSearchByWeight,
+      card: searchByWeightCard,
+    },
+    deps,
+  );
+  register<typeof findSimilarInput, typeof findSimilarOutput>(
+    server,
+    {
+      name: "find_similar",
+      title: "Similar jewellery",
+      description:
+        "Finds jewellery from Indian stores that looks like a described piece or a piece in a linked photo. It takes a description in words, or a direct https image link, which serves this search only and is not stored. It can keep to a karat, type, and gram range. Each piece has a title, store, karat, gold weight, image link, and buy link, and no price.",
+      inputSchema: findSimilarInput,
+      outputSchema: findSimilarOutput,
+      run: findSimilar,
+      summarize: summarizeFindSimilar,
+      card: findSimilarCard,
     },
     deps,
   );

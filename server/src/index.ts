@@ -8,6 +8,7 @@ import { goldApiProvider } from "./rates/providers/goldApi";
 import { xausProvider } from "./rates/providers/xaus";
 import type { FetchJson } from "./rates/types";
 import { logUsage } from "./log";
+import type { Catalog } from "./tools/catalog";
 import { buildServer } from "./server";
 import { REFRESH_GAP_MS, spaced } from "./tools/refresh";
 import { bounded, frankfurterCodes, sharedFetches, spacing, type UpstreamDeps } from "./tools/upstream";
@@ -15,6 +16,8 @@ import { bounded, frankfurterCodes, sharedFetches, spacing, type UpstreamDeps } 
 export interface Env {
   RATES: KVNamespace;
   RL: RateLimit;
+  /** The jewellery catalog Worker's Shop entry point, through a service binding. */
+  CATALOG?: Catalog;
 }
 
 const MAX_BATCH = 10;
@@ -101,7 +104,7 @@ export default {
     const admitted = new URL(request.url).pathname === "/mcp" ? await guardMcp(request, env) : request;
     if (admitted instanceof Response) return admitted;
     const cache = new KvCache(env.RATES);
-    const deps = { ...bounded(toolDeps(cache), cache, shared, fxGate), logUsage };
+    const deps = { ...bounded(toolDeps(cache), cache, shared, fxGate), logUsage, ...(env.CATALOG ? { catalog: env.CATALOG } : {}) };
     return createMcpHandler(() => buildServer(deps))(admitted, env, ctx);
   },
 
