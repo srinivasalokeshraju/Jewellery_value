@@ -9,14 +9,18 @@ import { at } from "./card";
 import type { Catalog } from "./catalog";
 import { FX_BUSY } from "./upstream";
 
-/** `catalog` is absent where no CATALOG binding exists, such as in most tests. The shopping tools then answer catalog_unavailable. */
-export type ToolDeps = SpotDeps & FxDeps & { catalog?: Catalog };
+/**
+ * `catalog` is absent where no CATALOG binding exists, such as in most tests. The shopping tools then answer catalog_unavailable.
+ * `admitSearch` spends one of the caller's catalog searches and says whether one was left. Absent: no search limit.
+ */
+export type ToolDeps = SpotDeps & FxDeps & { catalog?: Catalog; admitSearch?: () => Promise<boolean> };
 
 export type ToolErrorCode =
   | DomainErrorCode
   | "rate_unavailable"
   | "rate_busy"
   | "catalog_unavailable"
+  | "search_limited"
   | "bad_query"
   | "not_an_image"
   | "unknown_karat"

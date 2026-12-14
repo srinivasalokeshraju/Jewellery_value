@@ -5,10 +5,11 @@ import { MemoryCache } from "../../src/rates/cache";
 import { refreshAll } from "../../src/rates/chain";
 import type { Metal } from "../../src/domain/purity";
 import type { SpotProvider, SpotSource } from "../../src/rates/types";
-import { fakeDeps, spotProvider } from "./fakes";
+import { fakeCatalog, fakeDeps, spotProvider } from "./fakes";
 
-function fakeEnv(allow: boolean) {
+function fakeEnv(allow: boolean, searches = Infinity) {
   const keys: string[] = [];
+  const searchKeys: string[] = [];
   const env = {
     RATES: { get: async () => null, put: async () => {} },
     RL: {
@@ -17,8 +18,15 @@ function fakeEnv(allow: boolean) {
         return { success: allow };
       },
     },
+    SEARCH_RL: {
+      async limit({ key }: { key: string }) {
+        searchKeys.push(key);
+        return { success: searchKeys.length <= searches };
+      },
+    },
+    CATALOG: fakeCatalog(),
   } as unknown as Env;
-  return { env, keys };
+  return { env, keys, searchKeys };
 }
 
 const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} } as never;
@@ -171,5 +179,39 @@ describe("cron refresh spacing", () => {
     expect(starts).toHaveLength(4);
     const gaps = starts.slice(1).map((start, index) => start - starts[index]!);
     expect(Math.min(...gaps), `gaps ${gaps.join(", ")}`).toBeGreaterThanOrEqual(REFRESH_GAP_MS);
+  });
+});
+
+describe("search limit", () => {
+  const headers = {
+    host: "localhost",
+    "content-type": "application/json",
+    accept: "application/json, text/event-stream",
+    "cf-connecting-ip": "203.0.113.7",
+  };
+
+  it("spends one search per catalog call, keyed on the caller's IP, so a batch cannot get round it", async () => {
+    const { env, searchKeys } = fakeEnv(true, 2);
+    const body = JSON.stringify(
+      Array.from({ length: 4 }, (_, id) => ({
+        jsonrpc: "2.0",
+        id,
+        method: "tools/call",
+        params: { name: "find_similar", arguments: { description: "rope chain" } },
+      })),
+    );
+    const response = await worker.fetch(new Request("http://localhost/mcp", { method: "POST", headers, body }), env, ctx);
+    const text = await response.text();
+    expect(searchKeys).toEqual(["203.0.113.7", "203.0.113.7", "203.0.113.7", "203.0.113.7"]);
+    expect(text.match(/"structuredContent"/g)).toHaveLength(2);
+    expect(text.match(/search_limited/g)).toHaveLength(2);
+  });
+
+  it("spends no search on a tool that does not reach the catalog", async () => {
+    const { env, searchKeys } = fakeEnv(true, 0);
+    const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_supported", arguments: {} } });
+    const response = await worker.fetch(new Request("http://localhost/mcp", { method: "POST", headers, body }), env, ctx);
+    expect(await response.text()).toContain('"structuredContent"');
+    expect(searchKeys).toEqual([]);
   });
 });

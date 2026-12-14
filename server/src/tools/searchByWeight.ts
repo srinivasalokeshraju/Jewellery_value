@@ -123,7 +123,7 @@ export async function searchByWeight(input: SearchByWeightInput, deps: ToolDeps)
   // the style out ("rope 22K gold chain" ranked no rope chain first; "rope" did).
   const style = input.style?.trim();
   const words = style ? style : `${karat} gold ${input.type ?? "jewellery"}`;
-  const found = await findPieces(deps.catalog, {
+  const found = await findPieces(deps, {
     text: words,
     karat,
     ...(input.type === undefined ? {} : { type: input.type }),

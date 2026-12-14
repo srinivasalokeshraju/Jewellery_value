@@ -87,7 +87,7 @@ export async function findSimilar(input: FindSimilarInput, deps: ToolDeps): Prom
       fix: "Pass the smaller weight as min_grams.",
     });
   }
-  const found = await findPieces(deps.catalog, {
+  const found = await findPieces(deps, {
     ...(input.image_url === undefined ? { text: description } : { imageUrl: input.image_url }),
     ...(karat === undefined ? {} : { karat }),
     ...(input.type === undefined ? {} : { type: input.type }),

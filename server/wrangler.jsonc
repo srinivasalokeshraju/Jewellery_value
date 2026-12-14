@@ -9,7 +9,11 @@
   "kv_namespaces": [{ "binding": "RATES", "id": "d150f10146d94d16974b2fb48425afc7" }],
   // The jewellery catalog's Shop entry point, for search_by_weight and find_similar. Local runs reach the deployed catalog.
   "services": [{ "binding": "CATALOG", "service": "jewellery-catalog", "entrypoint": "Shop", "remote": true }],
-  "ratelimits": [{ "name": "RL", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } }],
+  // RL: every /mcp request. SEARCH_RL: each catalog search, which costs an embedding and a vector query.
+  "ratelimits": [
+    { "name": "RL", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } },
+    { "name": "SEARCH_RL", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } },
+  ],
   "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true }
 }

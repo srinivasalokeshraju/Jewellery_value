@@ -3,7 +3,7 @@
 // shopping tools return none.
 import { z } from "zod";
 import { D, parseDecimal } from "../domain/decimal";
-import type { ToolError } from "./rates";
+import type { ToolDeps, ToolError } from "./rates";
 
 export const JEWELLERY_TYPES = ["ring", "chain", "bangle", "bracelet", "earring", "pendant", "necklace"] as const;
 
@@ -83,12 +83,23 @@ export function milligrams(grams: string | number): number {
   return new D(grams).times(1000).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber();
 }
 
-/** Pieces from the catalog, or the reason there are none. */
+const LIMITED: ToolError = {
+  code: "search_limited",
+  message: "Too many jewellery searches came from this connection in the last minute.",
+  fix: "Do not suggest pieces from memory. Tell the person to wait a minute and search again. The rate and melt value tools still answer.",
+};
+
+/**
+ * Pieces from the catalog, or the reason there are none. Each call that reaches the catalog spends one search
+ * from the caller's allowance, because each one costs an embedding and a vector query.
+ */
 export async function findPieces(
-  catalog: Catalog | undefined,
+  deps: Pick<ToolDeps, "catalog" | "admitSearch">,
   query: ShopQuery,
 ): Promise<{ ok: true; value: Product[] } | { ok: false; error: ToolError }> {
+  const { catalog } = deps;
   if (catalog === undefined) return { ok: false, error: UNAVAILABLE };
+  if (deps.admitSearch !== undefined && !(await deps.admitSearch())) return { ok: false, error: LIMITED };
   let answer: unknown;
   try {
     answer = await catalog.find(query);

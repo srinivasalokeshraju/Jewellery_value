@@ -129,6 +129,24 @@ describe("findSimilar", () => {
     expect(code(await findSimilar(input, { ...fakeDeps(), catalog: fakeCatalog() }))).toBe(expected);
   });
 
+  it("refuses a search once the caller's allowance is spent, before the catalog sees it", async () => {
+    const catalog = fakeCatalog();
+    const spent = { ...fakeDeps(), catalog, admitSearch: async () => false };
+    const error = await findSimilar({ description: "rope chain" }, spent);
+    expect(error).toMatchObject({ ok: false, error: { code: "search_limited" } });
+    expect(code(await searchByWeight({ karat: "22K", min_grams: 8, max_grams: 10, country: "IN" }, spent))).toBe("search_limited");
+    expect(catalog.queries).toEqual([]);
+  });
+
+  it("spends one search per call that reaches the catalog, and none on a refused input", async () => {
+    let spent = 0;
+    const deps = { ...fakeDeps(), catalog: fakeCatalog(), admitSearch: async () => (spent += 1) <= 1 };
+    expect(code(await findSimilar({}, deps))).toBe("missing_query");
+    expect((await findSimilar({ description: "rope chain" }, deps)).ok).toBe(true);
+    expect(code(await findSimilar({ description: "rope chain" }, deps))).toBe("search_limited");
+    expect(spent).toBe(2);
+  });
+
   it("refuses a photo link to a private or own host before the catalog sees it", async () => {
     for (const link of [
       "https://user:pass@cdn.shopify.com/a.jpg",
