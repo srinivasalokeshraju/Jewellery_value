@@ -89,7 +89,6 @@ function drawBlock(block: FilledBlock, open: OpenLink | undefined): HTMLElement 
       return wrap;
     }
     case "pieces": {
-      if (block.items.length === 0) return el("p", "note", WORDS.none);
       const list = el("ul", "pieces");
       list.setAttribute("role", "list");
       for (const piece of block.items) list.append(drawPiece(piece, block.linkLabel, open));

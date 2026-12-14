@@ -342,6 +342,16 @@ describe("shopping cards", () => {
     expect(filled.blocks).toContainEqual({ kind: "note", text: "The catalog holds no prices. Each store's page has the price." });
   });
 
+  it("draws no list when nothing matched, and keeps the warning that says so", async () => {
+    const result = await searchByWeight(
+      { karat: "22K", min_grams: 8, max_grams: 10, country: "IN" },
+      { ...fakeDeps(), catalog: fakeCatalog({ ok: true, value: [] }) },
+    );
+    const filled = card(fill(BY_WEIGHT, asCallResult(result, summarizeSearchByWeight)));
+    expect(filled.blocks.some((block) => block.kind === "pieces")).toBe(false);
+    expect(filled.warnings.join(" ")).toContain("The catalog has no plain 22K gold");
+  });
+
   it("falls back to the server's text when a piece's photo or page is not an https address", async () => {
     for (const bad of [{ imageUrl: "http://img/p1.webp" }, { url: "javascript:alert(1)" }]) {
       const result = await findSimilar(

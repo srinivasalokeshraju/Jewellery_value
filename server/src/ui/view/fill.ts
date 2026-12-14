@@ -171,7 +171,8 @@ function fillBlock(root: Plain, block: WireBlock): FilledBlock | typeof MISSING 
         if (image === undefined || page === undefined || name === undefined || details === undefined) return MISSING;
         items.push({ image, name, details, link: page });
       }
-      return { kind: "pieces", linkLabel: print(block.link_label), items };
+      // No pieces: the tool's warning already says so, so the card draws no empty list.
+      return items.length === 0 ? SKIP : { kind: "pieces", linkLabel: print(block.link_label), items };
     }
   }
 }
