@@ -1,12 +1,42 @@
-// Bundles plugin/skills/ into src/skills.generated.ts: each skill's MCP entry, with digests, and its files by URI.
-// Run it after a change under plugin/skills/. test/tools/skills.test.ts fails while the committed file is stale.
+// Writes plugin-dev/shared-rules.md into every skill block marked for it, then bundles plugin/skills/ into
+// src/skills.generated.ts: each skill's MCP entry, with digests, and its files by URI.
+// Run it after a change under plugin/skills/ or to the shared rules. test/tools/skills.test.ts fails while either is stale.
 import { skillEntry } from "@modelcontextprotocol/server/ext/skills";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 const SERVER = fileURLToPath(new URL("..", import.meta.url));
 const SKILLS = fileURLToPath(new URL("../../plugin/skills/", import.meta.url));
+const SHARED_RULES = fileURLToPath(new URL("../../plugin-dev/shared-rules.md", import.meta.url));
 export const SKILLS_MODULE = "src/skills.generated.ts";
+
+/** The block a skill marks for the shared rules. The rules sit between the two lines, so the start line holds no rule. */
+const RULES_START =
+  "<!-- shared-rules: written by `npm run skills:build` from plugin-dev/shared-rules.md. Edit that file, not this block. -->\n";
+const RULES_END = "<!-- end shared-rules -->\n";
+
+/** `text` with its shared-rules block holding `rules`. A file without the start line is returned unchanged. */
+export function withSharedRules(text: string, rules: string, path: string): string {
+  const start = text.indexOf(RULES_START);
+  if (start === -1) return text;
+  const end = text.indexOf(RULES_END, start);
+  if (end === -1) throw new Error(`${path}: the shared-rules block has no end line`);
+  return text.slice(0, start + RULES_START.length) + rules + text.slice(end);
+}
+
+/** Each SKILL.md path under plugin/skills/ whose shared-rules block differs from plugin-dev/shared-rules.md, with its fixed text. */
+export async function staleSharedRules(): Promise<{ path: string; fixed: string }[]> {
+  const rules = await readFile(SHARED_RULES, "utf8");
+  const stale = [];
+  for (const entry of await readdir(SKILLS, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
+    const path = `${entry.parentPath}/${entry.name}`;
+    const text = await readFile(path, "utf8");
+    const fixed = withSharedRules(text, rules, path);
+    if (fixed !== text) stale.push({ path, fixed });
+  }
+  return stale;
+}
 
 /** Every file under `dir`, as `/`-separated paths relative to it. Only markdown: the module carries files as text. */
 async function skillFiles(dir: string): Promise<Record<string, string>> {
@@ -44,6 +74,10 @@ export async function buildSkillsModule(): Promise<string> {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  for (const { path, fixed } of await staleSharedRules()) {
+    await writeFile(path, fixed);
+    console.log(`Wrote the shared rules into ${path.slice(SKILLS.length)}.`);
+  }
   const module = await buildSkillsModule();
   await writeFile(`${SERVER}${SKILLS_MODULE}`, module);
   console.log(`Wrote ${SKILLS_MODULE}, ${module.length} bytes.`);

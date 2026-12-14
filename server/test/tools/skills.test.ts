@@ -3,7 +3,7 @@ import { SkillsClient } from "@modelcontextprotocol/client/ext/skills";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { buildSkillsModule, SKILLS_MODULE } from "../../scripts/build-skills";
+import { buildSkillsModule, SKILLS_MODULE, staleSharedRules, withSharedRules } from "../../scripts/build-skills";
 import { buildServer } from "../../src/server";
 import { fakeDeps } from "./fakes";
 
@@ -26,6 +26,29 @@ describe("skills over MCP", () => {
       (await buildSkillsModule()) === committed,
       "The skills module is stale. Run `npm run skills:build` in server/ and commit the result.",
     ).toBe(true);
+  });
+
+  it("holds the shared rules, unedited, in every skill that answers with tool figures", async () => {
+    const stale = (await staleSharedRules()).map(({ path }) => path.slice(PLUGIN_SKILLS.length));
+    expect(stale, "A skill's shared-rules block differs from plugin-dev/shared-rules.md. Run `npm run skills:build` in server/.").toEqual(
+      [],
+    );
+    const rules = await readFile(fileURLToPath(new URL("../../../plugin-dev/shared-rules.md", import.meta.url)), "utf8");
+    for (const name of ["shop-jewellery", "value-jewellery"]) {
+      expect(await readFile(`${PLUGIN_SKILLS}${name}/SKILL.md`, "utf8"), name).toContain(rules);
+    }
+  });
+
+  it("writes the shared rules between a skill's markers and leaves the rest of the file alone", () => {
+    const start =
+      "<!-- shared-rules: written by `npm run skills:build` from plugin-dev/shared-rules.md. Edit that file, not this block. -->\n";
+    const end = "<!-- end shared-rules -->\n";
+    const skill = `# Skill\n\n${start}- an old rule\n${end}\n- its own rule\n`;
+    expect(withSharedRules(skill, "- a shared rule\n", "x.md")).toBe(`# Skill\n\n${start}- a shared rule\n${end}\n- its own rule\n`);
+    expect(withSharedRules("# No block\n", "- a shared rule\n", "x.md")).toBe("# No block\n");
+    expect(() => withSharedRules(`${start}- a rule\n`, "- a shared rule\n", "x.md")).toThrow(
+      "x.md: the shared-rules block has no end line",
+    );
   });
 
   it("declares the skills extension", async () => {
